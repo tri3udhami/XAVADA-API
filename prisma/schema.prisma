@@ -12,3 +12,138 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+enum UserRole {
+  ADMIN
+  LANDLORD
+  TENANT
+}
+
+enum PropertyStatus {
+  AVAILABLE
+  RENTED
+  MAINTENANCE
+  INACTIVE
+}
+
+enum AgreementStatus {
+  PENDING
+  ACTIVE
+  TERMINATED
+  COMPLETED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum PaymentType {
+  RENT
+  DEPOSIT
+  MAINTENANCE
+}
+
+model User {
+  id       Int      @id @default(autoincrement())
+  email    String   @unique
+  password String
+  role     UserRole @default(TENANT)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  propertiesOwned Property[]  @relation("OwnerProperties")
+  agreements      Agreement[] @relation("UserAgreements")
+  reviews         Review[]
+
+  @@index([role])
+}
+
+model Property {
+  id          Int            @id @default(autoincrement())
+  title       String
+  description String?
+  address     String
+  city        String
+  country     String
+  price       Decimal        @db.Decimal(10, 2)
+  status      PropertyStatus @default(AVAILABLE)
+
+  ownerId Int
+  owner   User @relation("OwnerProperties", fields: [ownerId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  agreements Agreement[]
+  reviews    Review[]
+
+  @@index([ownerId])
+  @@index([status])
+  @@index([city])
+}
+
+model Agreement {
+  id        Int             @id @default(autoincrement())
+  status    AgreementStatus @default(PENDING)
+  startDate DateTime
+  endDate   DateTime
+
+  tenantId Int
+  tenant   User @relation("UserAgreements", fields: [tenantId], references: [id])
+
+  propertyId Int
+  property   Property @relation(fields: [propertyId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  payments Payment[]
+  reviews  Review[]
+
+  @@index([tenantId])
+  @@index([propertyId])
+  @@index([status])
+}
+
+model Payment {
+  id     Int           @id @default(autoincrement())
+  amount Decimal       @db.Decimal(10, 2)
+  status PaymentStatus @default(PENDING)
+  type   PaymentType
+
+  agreementId Int
+  agreement   Agreement @relation(fields: [agreementId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([agreementId])
+  @@index([status])
+}
+
+model Review {
+  id      Int     @id @default(autoincrement())
+  rating  Int
+  comment String?
+
+  userId Int
+  user   User @relation(fields: [userId], references: [id])
+
+  propertyId Int
+  property   Property @relation(fields: [propertyId], references: [id])
+
+  agreementId Int?
+  agreement   Agreement? @relation(fields: [agreementId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([propertyId])
+}
